@@ -1,0 +1,5 @@
+# Pin on Intel Macs: newer cryptography versions have no macOS x86_64 wheels,
+# so pip tries a Rust source build that fails. Safe to unpin on Apple Silicon.
+cryptography==44.0.3
+gradio[mcp]
+httpx
