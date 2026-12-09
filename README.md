@@ -31,6 +31,11 @@ The PostgREST URL comes from the `POSTGREST_URL` env var and defaults to
 
 ## Connect an MCP client (Reachy)
 
+> ⚠️ This path is NOT what production uses. Reachy Mini's `tool-spaces` client
+> hard-requires HF Gradio Space URLs (`https://*.hf.space/gradio_api/mcp/`), so
+> a local MCP server cannot be added through it. The live integration is the
+> native external-tools module below.
+
 Add as a custom MCP server (not an HF Space):
 
 - **SSE:** `http://100.90.225.84:7860/gradio_api/mcp/sse`
@@ -42,6 +47,45 @@ If the client requires HTTPS, run Tailscale Serve on this machine too
 
 The web UI at `http://<host>:7860` has a status tab and a manual-test tab
 for trying each tool by hand.
+
+## Reachy native integration (the live one)
+
+`reachy/postgrest_db.py` — 6 Tool classes loaded **in-process** by the Reachy
+Mini conversation app (`AUTOLOAD_EXTERNAL_TOOLS`). Reachy calls them directly;
+no MCP hop, no local server needed. Tools: `db_list_tables`, `db_list_rows`,
+`db_get_row`, `db_insert_row`, `db_update_row`, `db_delete_row`.
+
+Install (on the Reachy Mac):
+
+```bash
+cp reachy/postgrest_db.py \
+  ~/Library/Application\ Support/com.pollen-robotics.reachy-mini/external_tools/
+```
+
+Append to `~/Library/Application Support/com.pollen-robotics.reachy-mini/.env`:
+
+```
+REACHY_MINI_EXTERNAL_TOOLS_DIRECTORY=/Users/<you>/Library/Application Support/com.pollen-robotics.reachy-mini/external_tools
+AUTOLOAD_EXTERNAL_TOOLS=true
+POSTGREST_URL=https://<db-pc>.<tailnet>.ts.net
+```
+
+Then restart the app:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/apps/restart-current-app \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+Verify in `~/Library/Logs/com.pollen-robotics.reachy-mini/Reachy Mini Control.log`:
+`✓ Loaded external tool: postgrest_db`.
+
+DB conventions the tool teaches the model: projects have a 3-letter `key`
+(e.g. `LAB`); todo keys like `LAB-4` are a computed field (project key +
+`number`) — filterable/selectable but absent from `select=*` and inserts.
+Todo `status` values: `todo`, `doing`, `done`. Updates/deletes resolve the
+named value (id or key) to exactly one row, refuse ambiguous matches, then
+mutate by the numeric id.
 
 ## MCP tools
 
